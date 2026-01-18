@@ -78,27 +78,21 @@ def get_staged_diff() -> Optional[str]:
         return None
 
 
-def generate_commit_message(diff: str) -> Optional[str]:
+def generate_commit_message(diff: str, messages: list) -> Optional[str]:
     """
-    Generate a commit message using LLM based on the git diff.
-    
-    Args:
-        diff: The git diff output
-        
-    Returns:
-        The generated commit message, or None if generation fails
+    Generate a commit message using LLM based on the git diff and an existing
+    conversation (messages). The messages list is expected to already contain
+    the initial prompt/user message.
     """
     try:
-        prompt = COMMIT_MESSAGE_PROMPT.format(diff=diff)
-        
         click.echo("✨ Let me analyze your changes and craft a commit message...")
-        
+
         response: Any = completion(
             model="openai/gpt-4o-mini",
-            messages=[{"role": "user", "content": prompt}],
+            messages=messages,
             stream=False,
         )
-        
+
         commit_message = response.choices[0].message.content.strip()
         return commit_message
     except Exception as e:
@@ -137,30 +131,68 @@ def perform_git_commit(commit_message: str) -> bool:
 
 @click.command()
 def commit():
-    """Generate a commit message based on staged changes."""
+    """Generate a commit message based on staged changes with optional adjustments."""
     diff = get_staged_diff()
-    
     if diff is None:
         click.echo("💡 Looks like there's nothing staged yet. Try 'git add' first!")
         return
-    
-    # Generate commit message using LLM
-    commit_message = generate_commit_message(diff)
-    
+
+    # Conversation messages for LLM (keeps history across adjustments)
+    messages: list = [{"role": "system", "content": COMMIT_MESSAGE_PROMPT.format(diff=diff)}]
+
+    # Initial generation
+    commit_message = generate_commit_message(diff, messages=messages)
     if commit_message is None:
         return
-    
-    # Display the generated commit message
-    click.echo("\n📝 Here's what I came up with:")
-    click.echo("=" * 60)
-    click.echo(commit_message)
-    click.echo("=" * 60)
-    
-    # Ask for user confirmation
-    if click.confirm("\n💬 Ready to commit with this message?", default=True):
-        # Perform the commit
-        if perform_git_commit(commit_message):
-            click.echo("🎉 All done! Your changes are committed.")
-        # Error already displayed in perform_git_commit
-    else:
-        click.echo("👍 No worries, commit cancelled.")
+
+    # Append assistant's message so the LLM conversation has history
+    messages.append({"role": "assistant", "content": commit_message})
+
+    # Interactive loop: commit, adjustment, or abort
+    while True:
+        click.echo("\n📝 Here's what I came up with:")
+        click.echo("=" * 60)
+        click.echo(commit_message)
+        click.echo("=" * 60)
+
+        choice = click.prompt(
+            "Choose an action",
+            type=click.Choice(["commit", "adjustment", "abort"], case_sensitive=False),
+            show_choices=True,
+            default="commit",
+        ).lower()
+
+        if choice == "commit":
+            if perform_git_commit(commit_message):
+                click.echo("🎉 All done! Your changes are committed.")
+            return
+        elif choice == "abort":
+            click.echo("👍 No worries, commit cancelled.")
+            return
+        else:  # adjustment
+            # Ask user for feedback via CLI prompt (single-line)
+            click.echo("\nPlease provide brief feedback to improve the commit message.")
+            click.echo("(Leave empty to cancel and return to options.)")
+            feedback_text = click.prompt("Feedback", default="", show_default=False).strip()
+            if not feedback_text:
+                click.echo("No feedback provided. Returning to options.")
+                continue
+
+            # Add the user's feedback as a new user message in the conversation
+            user_feedback_message = (
+                "The user provided the following feedback for improving the previous commit message:\n"
+                + feedback_text
+                + "\nPlease produce a revised commit message following Conventional Commits. Return ONLY the commit message text."
+            )
+
+            messages.append({"role": "user", "content": user_feedback_message})
+
+            # Generate a revised commit message using conversation history
+            revised = generate_commit_message(diff, messages=messages)
+            if revised is None:
+                click.echo("Failed to generate an adjusted commit message. Returning to options.")
+                continue
+
+            # Append assistant reply and update current message
+            messages.append({"role": "assistant", "content": revised})
+            commit_message = revised
