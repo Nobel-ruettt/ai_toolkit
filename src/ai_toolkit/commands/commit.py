@@ -1,6 +1,52 @@
 import click
 import subprocess
-from typing import Optional
+import warnings
+from typing import Optional, Any
+from litellm import completion
+
+# Suppress Pydantic serialization warnings from litellm
+warnings.filterwarnings("ignore", message="Pydantic serializer warnings.*", category=UserWarning)
+
+
+# Prompt template for generating conventional commit messages
+COMMIT_MESSAGE_PROMPT = """You are an expert software developer tasked with writing a clear, concise commit message following the Conventional Commits specification.
+
+## Conventional Commits Format:
+<type>[optional scope]: <description>
+
+[optional body]
+
+## Types:
+- feat: A new feature
+- fix: A bug fix
+- docs: Documentation only changes
+- style: Changes that don't affect code meaning (formatting, whitespace, etc.)
+- refactor: Code change that neither fixes a bug nor adds a feature
+- perf: Performance improvement
+- test: Adding or updating tests
+- build: Changes to build system or dependencies
+- ci: Changes to CI configuration
+- chore: Other changes that don't modify src or test files
+
+## Instructions:
+1. Analyze the git diff provided below
+2. Determine the appropriate commit type based on the changes
+3. Write a clear, imperative mood description (e.g., "add feature" not "added feature")
+4. Keep the first line under 72 characters
+5. If the changes are complex, include a body with:
+   - Why the change was made
+   - What was changed
+   - Any important implementation details
+6. Return ONLY the commit message text (no markdown code blocks, no explanations)
+7. Use present tense, imperative mood
+8. Be specific but concise
+
+## Git Diff:
+<diff>
+{diff}
+</diff>
+
+## Commit Message:"""
 
 
 def get_staged_diff() -> Optional[str]:
@@ -27,6 +73,34 @@ def get_staged_diff() -> Optional[str]:
         return None
 
 
+def generate_commit_message(diff: str) -> Optional[str]:
+    """
+    Generate a commit message using LLM based on the git diff.
+    
+    Args:
+        diff: The git diff output
+        
+    Returns:
+        The generated commit message, or None if generation fails
+    """
+    try:
+        prompt = COMMIT_MESSAGE_PROMPT.format(diff=diff)
+        
+        click.echo("Generating commit message...\n")
+        
+        response: Any = completion(
+            model="openai/gpt-4o-mini",
+            messages=[{"role": "user", "content": prompt}],
+            stream=False,
+        )
+        
+        commit_message = response.choices[0].message.content.strip()
+        return commit_message
+    except Exception as e:
+        click.echo(f"Error generating commit message: {e}", err=True)
+        return None
+
+
 @click.command()
 def commit():
     """Generate a commit message based on staged changes."""
@@ -36,6 +110,15 @@ def commit():
         click.echo("No staged changes found. Stage your changes with 'git add' first.")
         return
     
-    # TODO: Use LLM to generate commit message from diff
-    click.echo("Staged changes retrieved successfully!")
-    click.echo(f"\nDiff preview:\n{diff}")
+    # Generate commit message using LLM
+    commit_message = generate_commit_message(diff)
+    
+    if commit_message is None:
+        click.echo("Failed to generate commit message.")
+        return
+    
+    # Display the generated commit message
+    click.echo("Generated Commit Message:")
+    click.echo("=" * 60)
+    click.echo(commit_message)
+    click.echo("=" * 60)
