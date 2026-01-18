@@ -101,6 +101,32 @@ def generate_commit_message(diff: str) -> Optional[str]:
         return None
 
 
+def perform_git_commit(commit_message: str) -> bool:
+    """
+    Perform the actual git commit with the provided message.
+    
+    Args:
+        commit_message: The commit message to use
+        
+    Returns:
+        True if commit was successful, False otherwise
+    """
+    try:
+        result = subprocess.run(
+            ["git", "commit", "-m", commit_message],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return True
+    except subprocess.CalledProcessError as e:
+        click.echo(f"Error committing changes: {e.stderr}", err=True)
+        return False
+    except FileNotFoundError:
+        click.echo("Error: git command not found. Please ensure git is installed.", err=True)
+        return False
+
+
 @click.command()
 def commit():
     """Generate a commit message based on staged changes."""
@@ -118,7 +144,17 @@ def commit():
         return
     
     # Display the generated commit message
-    click.echo("Generated Commit Message:")
+    click.echo("\nGenerated Commit Message:")
     click.echo("=" * 60)
     click.echo(commit_message)
     click.echo("=" * 60)
+    
+    # Ask for user confirmation
+    if click.confirm("\nDo you want to proceed with this commit?", default=True):
+        # Perform the commit
+        if perform_git_commit(commit_message):
+            click.echo("\n✓ Commit successful!")
+        else:
+            click.echo("\n✗ Commit failed.")
+    else:
+        click.echo("\nAborted.")
