@@ -10,3 +10,4 @@ venv/
 .idea/
 .vscode/
 scratchpad.md
+.pytest_cache/
