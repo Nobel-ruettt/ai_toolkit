@@ -66,10 +66,10 @@ def get_staged_diff() -> Optional[str]:
         diff_output = result.stdout.strip()
         return diff_output if diff_output else None
     except subprocess.CalledProcessError as e:
-        click.echo(f"Error retrieving staged changes: {e}", err=True)
+        click.echo(f"❌ Hmm, couldn't retrieve your staged changes: {e}", err=True)
         return None
     except FileNotFoundError:
-        click.echo("Error: git command not found. Please ensure git is installed.", err=True)
+        click.echo("❌ Looks like Git isn't installed. Please install it first!", err=True)
         return None
 
 
@@ -86,7 +86,7 @@ def generate_commit_message(diff: str) -> Optional[str]:
     try:
         prompt = COMMIT_MESSAGE_PROMPT.format(diff=diff)
         
-        click.echo("Generating the commit message...\n")
+        click.echo("✨ Let me analyze your changes and craft a commit message...")
         
         response: Any = completion(
             model="openai/gpt-4o-mini",
@@ -97,7 +97,7 @@ def generate_commit_message(diff: str) -> Optional[str]:
         commit_message = response.choices[0].message.content.strip()
         return commit_message
     except Exception as e:
-        click.echo(f"Error generating commit message: {e}", err=True)
+        click.echo(f"❌ Oops! Couldn't generate the commit message: {e}", err=True)
         return None
 
 
@@ -120,10 +120,10 @@ def perform_git_commit(commit_message: str) -> bool:
         )
         return True
     except subprocess.CalledProcessError as e:
-        click.echo(f"Error committing changes: {e.stderr}", err=True)
+        click.echo(f"❌ The commit didn't go through: {e.stderr.strip()}", err=True)
         return False
     except FileNotFoundError:
-        click.echo("Error: git command not found. Please ensure git is installed.", err=True)
+        click.echo("❌ Looks like Git isn't installed. Please install it first!", err=True)
         return False
 
 
@@ -133,28 +133,26 @@ def commit():
     diff = get_staged_diff()
     
     if diff is None:
-        click.echo("No staged changes found. Stage your changes with 'git add' first.")
+        click.echo("💡 Looks like there's nothing staged yet. Try 'git add' first!")
         return
     
     # Generate commit message using LLM
     commit_message = generate_commit_message(diff)
     
     if commit_message is None:
-        click.echo("Failed to generate commit message.")
         return
     
     # Display the generated commit message
-    click.echo("\nGenerated Commit Message:")
+    click.echo("\n📝 Here's what I came up with:")
     click.echo("=" * 60)
     click.echo(commit_message)
     click.echo("=" * 60)
     
     # Ask for user confirmation
-    if click.confirm("\nDo you want to proceed with this commit?", default=True):
+    if click.confirm("\n💬 Ready to commit with this message?", default=True):
         # Perform the commit
         if perform_git_commit(commit_message):
-            click.echo("\n✓ Commit successful!")
-        else:
-            click.echo("\n✗ Commit failed.")
+            click.echo("🎉 All done! Your changes are committed.")
+        # Error already displayed in perform_git_commit
     else:
-        click.echo("\nAborted.")
+        click.echo("👍 No worries, commit cancelled.")
