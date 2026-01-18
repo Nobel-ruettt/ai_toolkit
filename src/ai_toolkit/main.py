@@ -3,6 +3,7 @@ import os
 from typing import Any
 from dotenv import load_dotenv
 from litellm import completion
+from .commands import commit
 
 
 @click.group()
@@ -27,6 +28,9 @@ def hello():
             click.echo(content, nl=False)
     click.echo()  # Print newline at the end
 
+
+# Register the commit command
+cli.add_command(commit)
 
 cli.add_command(hello)
 
