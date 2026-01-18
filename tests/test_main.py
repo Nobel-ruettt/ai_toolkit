@@ -34,7 +34,7 @@ def test_hello_command_with_custom_model(mocker):
     mock_completion = mocker.patch("ai_toolkit.main.completion", return_value=fake_stream())
 
     runner = CliRunner()
-    result = runner.invoke(main.cli, ["hello", "--model", "anthropic/claude-3-5-sonnet-20241022"]) 
+    result = runner.invoke(main.cli, ["--model", "anthropic/claude-3-5-sonnet-20241022", "hello"]) 
     assert result.exit_code == 0
     assert STABLE_MSG in result.output
     # Verify custom model was used

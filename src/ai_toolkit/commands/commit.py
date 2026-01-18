@@ -135,15 +135,10 @@ def perform_git_commit(commit_message: str) -> bool:
 
 
 @click.command()
-@click.option(
-    "--model",
-    "-m",
-    default="openai/gpt-4o-mini",
-    help="LLM model to use for generating commit messages (e.g., openai/gpt-4o-mini, anthropic/claude-3-5-sonnet-20241022)",
-    show_default=True,
-)
-def commit(model: str):
+@click.pass_context
+def commit(ctx):
     """Generate a commit message based on staged changes with optional adjustments."""
+    model = ctx.obj["model"]
     diff = get_staged_diff()
     if diff is None:
         click.echo("💡 Looks like there's nothing staged yet. Try 'git add' first!")

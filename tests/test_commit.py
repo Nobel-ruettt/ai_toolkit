@@ -3,11 +3,11 @@ import pytest
 from types import SimpleNamespace
 from click.testing import CliRunner
 from ai_toolkit.commands.commit import (
-    commit,
     get_staged_diff,
     generate_commit_message,
     perform_git_commit,
 )
+from ai_toolkit import main  # Import main CLI to invoke commit through it
 
 
 def test_get_staged_diff_with_changes(mocker):
@@ -181,8 +181,9 @@ def test_commit_command_with_staged_changes(mocker):
     )
 
     runner = CliRunner()
-    # accept default 'commit' choice by sending an empty newline
-    result = runner.invoke(commit, input="\n")
+    # Invoke through main CLI to provide context
+    from ai_toolkit import main
+    result = runner.invoke(main.cli, ["commit"], input="\n")
 
     assert result.exit_code == 0
     assert "📝 Here's what I came up with:" in result.output
@@ -206,7 +207,7 @@ def test_commit_command_abort_choice(mocker):
 
     runner = CliRunner()
     # User selects 'abort'
-    result = runner.invoke(commit, input="abort\n")
+    result = runner.invoke(main.cli, ["commit"], input="abort\n")
 
     assert result.exit_code == 0
     assert "📝 Here's what I came up with:" in result.output
@@ -239,7 +240,8 @@ def test_commit_command_adjustment_with_feedback(mocker):
     runner = CliRunner()
     # User chooses adjustment, provides feedback, then commits
     result = runner.invoke(
-        commit,
+        main.cli,
+        ["commit"],
         input="adjustment\nMake it more descriptive\ncommit\n"
     )
 
@@ -271,7 +273,7 @@ def test_commit_command_adjustment_empty_feedback(mocker):
 
     runner = CliRunner()
     # User chooses adjustment but provides empty feedback, then commits
-    result = runner.invoke(commit, input="adjustment\n\ncommit\n")
+    result = runner.invoke(main.cli, ["commit"], input="adjustment\n\ncommit\n")
 
     assert result.exit_code == 0
     assert "No feedback provided. Returning to options." in result.output
@@ -301,7 +303,8 @@ def test_commit_command_adjustment_generation_fails(mocker):
     runner = CliRunner()
     # User tries adjustment (fails), then commits original
     result = runner.invoke(
-        commit,
+        main.cli,
+        ["commit"],
         input="adjustment\nMake it better\ncommit\n"
     )
 
@@ -333,7 +336,8 @@ def test_commit_command_multiple_adjustments(mocker):
     runner = CliRunner()
     # Two adjustment cycles, then commit
     result = runner.invoke(
-        commit,
+        main.cli,
+        ["commit"],
         input="adjustment\nAdd hello\nadjustment\nMake it a greeting\ncommit\n"
     )
 
@@ -362,7 +366,7 @@ def test_commit_command_commit_fails(mocker):
     )
 
     runner = CliRunner()
-    result = runner.invoke(commit, input="commit\n")
+    result = runner.invoke(main.cli, ["commit"], input="commit\n")
 
     assert result.exit_code == 0
     assert "📝 Here's what I came up with:" in result.output
@@ -377,7 +381,7 @@ def test_commit_command_no_staged_changes(mocker):
     )
 
     runner = CliRunner()
-    result = runner.invoke(commit)
+    result = runner.invoke(main.cli, ["commit"])
 
     assert result.exit_code == 0
     assert "Looks like there's nothing staged" in result.output
@@ -398,7 +402,7 @@ def test_commit_command_generation_failure(mocker):
     )
 
     runner = CliRunner()
-    result = runner.invoke(commit)
+    result = runner.invoke(main.cli, ["commit"])
 
     assert result.exit_code == 0
     # When generation fails the command exits quietly
@@ -406,7 +410,7 @@ def test_commit_command_generation_failure(mocker):
 
 
 def test_commit_command_with_custom_model(mocker):
-    """Test commit command with custom model parameter."""
+    """Test commit command with custom model parameter passed at CLI group level."""
     mock_diff = "diff --git a/test.py b/test.py\n+print('hello')"
     mock_commit_message = "feat: add hello print statement"
 
@@ -424,8 +428,12 @@ def test_commit_command_with_custom_model(mocker):
     )
 
     runner = CliRunner()
-    # Pass custom model via CLI option
-    result = runner.invoke(commit, ["--model", "anthropic/claude-3-5-sonnet-20241022"], input="\n")
+    # Pass custom model via CLI group-level option (before subcommand)
+    result = runner.invoke(
+        main.cli,
+        ["--model", "anthropic/claude-3-5-sonnet-20241022", "commit"],
+        input="\n"
+    )
 
     assert result.exit_code == 0
     assert "📝 Here's what I came up with:" in result.output

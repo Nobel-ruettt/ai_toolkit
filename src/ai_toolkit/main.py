@@ -7,23 +7,28 @@ from .commands import commit
 
 
 @click.group()
-def cli():
+@click.option(
+    "--model",
+    "-m",
+    default="openai/gpt-4o-mini",
+    help="LLM model to use for all commands (e.g., openai/gpt-4o-mini, anthropic/claude-3-5-sonnet-20241022)",
+    show_default=True,
+)
+@click.pass_context
+def cli(ctx, model: str):
     """Ai toolbox command group."""
-    pass
+    # Store model in context so subcommands can access it
+    ctx.ensure_object(dict)
+    ctx.obj["model"] = model
 
 
 load_dotenv()  # Load credentials from .env
 
 @cli.command()
-@click.option(
-    "--model",
-    "-m",
-    default="openai/gpt-4o-mini",
-    help="LLM model to use for generating messages",
-    show_default=True,
-)
-def hello(model: str):
+@click.pass_context
+def hello(ctx):
     """Print a hello message from the AI toolbox."""
+    model = ctx.obj["model"]
     response: Any = completion(
         model=model,
         messages=[{"role": "user", "content": "Generate a friendly hello message from the AI toolbox."}],
