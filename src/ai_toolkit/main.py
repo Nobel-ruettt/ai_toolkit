@@ -15,10 +15,17 @@ def cli():
 load_dotenv()  # Load credentials from .env
 
 @cli.command()
-def hello():
+@click.option(
+    "--model",
+    "-m",
+    default="openai/gpt-4o-mini",
+    help="LLM model to use for generating messages",
+    show_default=True,
+)
+def hello(model: str):
     """Print a hello message from the AI toolbox."""
     response: Any = completion(
-        model="openai/gpt-4o-mini",
+        model=model,
         messages=[{"role": "user", "content": "Generate a friendly hello message from the AI toolbox."}],
         stream=True,
     )

@@ -79,7 +79,7 @@ def test_generate_commit_message(mocker):
     diff = "diff --git a/test.py b/test.py\n+print('hello')"
     # pass a minimal messages list as the function now expects a messages arg
     messages = [{"role": "user", "content": "generate from diff"}]
-    message = generate_commit_message(diff, messages=messages)
+    message = generate_commit_message(diff, messages=messages, model="openai/gpt-4o-mini")
 
     assert message == STABLE_MSG
 
@@ -100,13 +100,14 @@ def test_generate_commit_message_with_conversation_history(mocker):
         {"role": "assistant", "content": "feat: add greeting"},
         {"role": "user", "content": "Make it more specific"},
     ]
-    message = generate_commit_message(diff, messages=messages)
+    message = generate_commit_message(diff, messages=messages, model="openai/gpt-4o")
 
     assert message == STABLE_MSG
     # Verify completion was called with the full conversation history
     mock_completion.assert_called_once()
     call_kwargs = mock_completion.call_args.kwargs
     assert call_kwargs["messages"] == messages
+    assert call_kwargs["model"] == "openai/gpt-4o"
 
 
 def test_generate_commit_message_error(mocker):
@@ -118,7 +119,7 @@ def test_generate_commit_message_error(mocker):
 
     diff = "diff --git a/test.py b/test.py\n+print('hello')"
     messages = [{"role": "user", "content": "generate from diff"}]
-    message = generate_commit_message(diff, messages=messages)
+    message = generate_commit_message(diff, messages=messages, model="openai/gpt-4o-mini")
 
     assert message is None
 
@@ -402,6 +403,37 @@ def test_commit_command_generation_failure(mocker):
     assert result.exit_code == 0
     # When generation fails the command exits quietly
     assert result.output.strip() == ""
+
+
+def test_commit_command_with_custom_model(mocker):
+    """Test commit command with custom model parameter."""
+    mock_diff = "diff --git a/test.py b/test.py\n+print('hello')"
+    mock_commit_message = "feat: add hello print statement"
+
+    mocker.patch(
+        "ai_toolkit.commands.commit.get_staged_diff",
+        return_value=mock_diff
+    )
+    mock_generate = mocker.patch(
+        "ai_toolkit.commands.commit.generate_commit_message",
+        return_value=mock_commit_message
+    )
+    mocker.patch(
+        "ai_toolkit.commands.commit.perform_git_commit",
+        return_value=True
+    )
+
+    runner = CliRunner()
+    # Pass custom model via CLI option
+    result = runner.invoke(commit, ["--model", "anthropic/claude-3-5-sonnet-20241022"], input="\n")
+
+    assert result.exit_code == 0
+    assert "📝 Here's what I came up with:" in result.output
+    assert mock_commit_message in result.output
+    # Verify the custom model was passed to generate_commit_message
+    assert mock_generate.call_count == 1
+    call_kwargs = mock_generate.call_args.kwargs
+    assert call_kwargs["model"] == "anthropic/claude-3-5-sonnet-20241022"
 
 
 def test_commit_command_registered_in_cli():

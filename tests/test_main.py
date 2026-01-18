@@ -13,12 +13,33 @@ def test_hello_command_prints_message(mocker):
     def fake_stream():
         yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=STABLE_MSG))])
 
-    mocker.patch("ai_toolkit.main.completion", return_value=fake_stream())
+    mock_completion = mocker.patch("ai_toolkit.main.completion", return_value=fake_stream())
 
     runner = CliRunner()
     result = runner.invoke(main.cli, ["hello"]) 
     assert result.exit_code == 0
     assert STABLE_MSG in result.output
+    # Verify default model was used
+    call_kwargs = mock_completion.call_args.kwargs
+    assert call_kwargs["model"] == "openai/gpt-4o-mini"
+
+
+def test_hello_command_with_custom_model(mocker):
+    """Test hello command with custom model parameter."""
+    STABLE_MSG = "Custom model greeting"
+
+    def fake_stream():
+        yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=STABLE_MSG))])
+
+    mock_completion = mocker.patch("ai_toolkit.main.completion", return_value=fake_stream())
+
+    runner = CliRunner()
+    result = runner.invoke(main.cli, ["hello", "--model", "anthropic/claude-3-5-sonnet-20241022"]) 
+    assert result.exit_code == 0
+    assert STABLE_MSG in result.output
+    # Verify custom model was used
+    call_kwargs = mock_completion.call_args.kwargs
+    assert call_kwargs["model"] == "anthropic/claude-3-5-sonnet-20241022"
 
 
 def test_cli_group_has_hello_command():

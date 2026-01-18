@@ -78,17 +78,22 @@ def get_staged_diff() -> Optional[str]:
         return None
 
 
-def generate_commit_message(diff: str, messages: list) -> Optional[str]:
+def generate_commit_message(diff: str, messages: list, model: str = "openai/gpt-4o-mini") -> Optional[str]:
     """
     Generate a commit message using LLM based on the git diff and an existing
     conversation (messages). The messages list is expected to already contain
     the initial prompt/user message.
+    
+    Args:
+        diff: The git diff output
+        messages: The conversation history
+        model: The LLM model to use for completion
     """
     try:
         click.echo("✨ Let me analyze your changes and craft a commit message...")
 
         response: Any = completion(
-            model="openai/gpt-4o-mini",
+            model=model,
             messages=messages,
             stream=False,
         )
@@ -130,7 +135,14 @@ def perform_git_commit(commit_message: str) -> bool:
 
 
 @click.command()
-def commit():
+@click.option(
+    "--model",
+    "-m",
+    default="openai/gpt-4o-mini",
+    help="LLM model to use for generating commit messages (e.g., openai/gpt-4o-mini, anthropic/claude-3-5-sonnet-20241022)",
+    show_default=True,
+)
+def commit(model: str):
     """Generate a commit message based on staged changes with optional adjustments."""
     diff = get_staged_diff()
     if diff is None:
@@ -141,7 +153,7 @@ def commit():
     messages: list = [{"role": "system", "content": COMMIT_MESSAGE_PROMPT.format(diff=diff)}]
 
     # Initial generation
-    commit_message = generate_commit_message(diff, messages=messages)
+    commit_message = generate_commit_message(diff, messages=messages, model=model)
     if commit_message is None:
         return
 
@@ -188,7 +200,7 @@ def commit():
             messages.append({"role": "user", "content": user_feedback_message})
 
             # Generate a revised commit message using conversation history
-            revised = generate_commit_message(diff, messages=messages)
+            revised = generate_commit_message(diff, messages=messages, model=model)
             if revised is None:
                 click.echo("Failed to generate an adjusted commit message. Returning to options.")
                 continue
