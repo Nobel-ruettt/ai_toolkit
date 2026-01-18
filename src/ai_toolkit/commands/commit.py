@@ -86,7 +86,7 @@ def generate_commit_message(diff: str) -> Optional[str]:
     try:
         prompt = COMMIT_MESSAGE_PROMPT.format(diff=diff)
         
-        click.echo("Generating commit message...\n")
+        click.echo("Generating the commit message...\n")
         
         response: Any = completion(
             model="openai/gpt-4o-mini",
