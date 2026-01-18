@@ -61,6 +61,8 @@ def get_staged_diff() -> Optional[str]:
             ["git", "diff", "--staged"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",  # Replace problematic characters instead of failing
             check=True,
         )
         diff_output = result.stdout.strip()
@@ -70,6 +72,9 @@ def get_staged_diff() -> Optional[str]:
         return None
     except FileNotFoundError:
         click.echo("❌ Looks like Git isn't installed. Please install it first!", err=True)
+        return None
+    except UnicodeDecodeError as e:
+        click.echo(f"❌ Encountered encoding issues in your diff: {e}", err=True)
         return None
 
 
@@ -116,11 +121,14 @@ def perform_git_commit(commit_message: str) -> bool:
             ["git", "commit", "-m", commit_message],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",  # Replace problematic characters instead of failing
             check=True,
         )
         return True
     except subprocess.CalledProcessError as e:
-        click.echo(f"❌ The commit didn't go through: {e.stderr.strip()}", err=True)
+        error_msg = e.stderr.strip() if e.stderr else str(e)
+        click.echo(f"❌ The commit didn't go through: {error_msg}", err=True)
         return False
     except FileNotFoundError:
         click.echo("❌ Looks like Git isn't installed. Please install it first!", err=True)
