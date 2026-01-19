@@ -22,6 +22,7 @@ dependencies = [
     "click>=8.0",
     "python-dotenv>=1.0.0",
     "litellm>=1.74.74",
+    "GitPython==3.1.45"
 ]
 
 # Optional dependencies for testing

@@ -10,4 +10,5 @@ venv/
 .idea/
 .vscode/
 scratchpad.md
+scratchpadUdemy.md
 .pytest_cache/

@@ -1,8 +1,10 @@
 import click
-import subprocess
-import warnings
 from typing import Optional, Any
+import warnings
 from litellm import completion
+
+# GitPython is a project dependency; import directly
+from git import Repo, GitCommandError
 
 # Suppress Pydantic serialization warnings from litellm
 warnings.filterwarnings("ignore", message="Pydantic serializer warnings.*", category=UserWarning)
@@ -51,27 +53,24 @@ COMMIT_MESSAGE_PROMPT = """You are an expert software developer tasked with writ
 
 def get_staged_diff() -> Optional[str]:
     """
-    Retrieve the git diff of staged changes.
-    
+    Retrieve the git diff of staged changes using GitPython.
+
     Returns:
         The diff output as a string, or None if there's an error or no staged changes.
     """
     try:
-        result = subprocess.run(
-            ["git", "diff", "--staged"],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",  # Replace problematic characters instead of failing
-            check=True,
-        )
-        diff_output = result.stdout.strip()
-        return diff_output if diff_output else None
-    except subprocess.CalledProcessError as e:
-        click.echo(f"❌ Hmm, couldn't retrieve your staged changes: {e}", err=True)
+        repo = Repo(search_parent_directories=True)
+    except Exception as e:
+        click.echo(f"❌ Unable to locate a Git repository: {e}", err=True)
         return None
-    except FileNotFoundError:
-        click.echo("❌ Looks like Git isn't installed. Please install it first!", err=True)
+
+    try:
+        # Use the git command wrapper to get staged diff (matches `git diff --staged`)
+        diff_output = repo.git.diff("--staged")
+        diff_output = diff_output.strip()
+        return diff_output if diff_output else None
+    except GitCommandError as e:
+        click.echo(f"❌ Hmm, couldn't retrieve your staged changes: {e}", err=True)
         return None
     except UnicodeDecodeError as e:
         click.echo(f"❌ Encountered encoding issues in your diff: {e}", err=True)
@@ -107,7 +106,7 @@ def generate_commit_message(diff: str, messages: list, model: str = "openai/gpt-
 
 def perform_git_commit(commit_message: str) -> bool:
     """
-    Perform the actual git commit with the provided message.
+    Perform the actual git commit with the provided message using GitPython.
     
     Args:
         commit_message: The commit message to use
@@ -116,21 +115,20 @@ def perform_git_commit(commit_message: str) -> bool:
         True if commit was successful, False otherwise
     """
     try:
-        result = subprocess.run(
-            ["git", "commit", "-m", commit_message],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",  # Replace problematic characters instead of failing
-            check=True,
-        )
-        return True
-    except subprocess.CalledProcessError as e:
-        error_msg = e.stderr.strip() if e.stderr else str(e)
-        click.echo(f"❌ The commit didn't go through: {error_msg}", err=True)
+        repo = Repo(search_parent_directories=True)
+    except Exception as e:
+        click.echo(f"❌ Unable to locate a Git repository: {e}", err=True)
         return False
-    except FileNotFoundError:
-        click.echo("❌ Looks like Git isn't installed. Please install it first!", err=True)
+
+    try:
+        # Use index.commit to create a commit with the provided message
+        repo.index.commit(commit_message)
+        return True
+    except GitCommandError as e:
+        click.echo(f"❌ The commit didn't go through: {e}", err=True)
+        return False
+    except Exception as e:
+        click.echo(f"❌ The commit didn't go through: {e}", err=True)
         return False
 
 
