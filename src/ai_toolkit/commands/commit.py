@@ -4,7 +4,8 @@ import warnings
 from litellm import completion
 
 # GitPython is a project dependency; import directly
-from git import Repo, GitCommandError
+from git import GitCommandError
+from ..git_utils import GitHelper
 
 # Suppress Pydantic serialization warnings from litellm
 warnings.filterwarnings("ignore", message="Pydantic serializer warnings.*", category=UserWarning)
@@ -59,16 +60,11 @@ def get_staged_diff() -> Optional[str]:
         The diff output as a string, or None if there's an error or no staged changes.
     """
     try:
-        repo = Repo(search_parent_directories=True)
-    except Exception as e:
-        click.echo(f"❌ Unable to locate a Git repository: {e}", err=True)
+        diff_output = GitHelper.staged_diff()
+        return diff_output
+    except FileNotFoundError:
+        click.echo("❌ Looks like Git isn't installed. Please install it first!", err=True)
         return None
-
-    try:
-        # Use the git command wrapper to get staged diff (matches `git diff --staged`)
-        diff_output = repo.git.diff("--staged")
-        diff_output = diff_output.strip()
-        return diff_output if diff_output else None
     except GitCommandError as e:
         click.echo(f"❌ Hmm, couldn't retrieve your staged changes: {e}", err=True)
         return None
@@ -115,15 +111,11 @@ def perform_git_commit(commit_message: str) -> bool:
         True if commit was successful, False otherwise
     """
     try:
-        repo = Repo(search_parent_directories=True)
-    except Exception as e:
-        click.echo(f"❌ Unable to locate a Git repository: {e}", err=True)
-        return False
-
-    try:
-        # Use index.commit to create a commit with the provided message
-        repo.index.commit(commit_message)
+        GitHelper.commit(commit_message)
         return True
+    except FileNotFoundError:
+        click.echo("❌ Looks like Git isn't installed. Please install it first!", err=True)
+        return False
     except GitCommandError as e:
         click.echo(f"❌ The commit didn't go through: {e}", err=True)
         return False

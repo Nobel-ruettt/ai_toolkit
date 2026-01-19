@@ -2,8 +2,8 @@ import subprocess
 import pytest
 from types import SimpleNamespace
 from click.testing import CliRunner
-import ai_toolkit.commands.commit as commit_mod
 from git import GitCommandError
+import ai_toolkit.git_utils as git_utils
 from ai_toolkit.commands.commit import (
     get_staged_diff,
     generate_commit_message,
@@ -14,9 +14,7 @@ from ai_toolkit import main  # Import main CLI to invoke commit through it
 
 def test_get_staged_diff_with_changes(mocker):
     """Test get_staged_diff when there are staged changes."""
-    mock_repo = mocker.Mock()
-    mock_repo.git.diff.return_value = "diff --git a/file.py b/file.py\n+new line"
-    mocker.patch("ai_toolkit.commands.commit.Repo", return_value=mock_repo)
+    mocker.patch("ai_toolkit.git_utils.GitHelper.staged_diff", return_value="diff --git a/file.py b/file.py\n+new line")
 
     diff = get_staged_diff()
     assert diff == "diff --git a/file.py b/file.py\n+new line"
@@ -24,9 +22,7 @@ def test_get_staged_diff_with_changes(mocker):
 
 def test_get_staged_diff_no_changes(mocker):
     """Test get_staged_diff when there are no staged changes."""
-    mock_repo = mocker.Mock()
-    mock_repo.git.diff.return_value = ""
-    mocker.patch("ai_toolkit.commands.commit.Repo", return_value=mock_repo)
+    mocker.patch("ai_toolkit.git_utils.GitHelper.staged_diff", return_value=None)
 
     diff = get_staged_diff()
     assert diff is None
@@ -34,9 +30,7 @@ def test_get_staged_diff_no_changes(mocker):
 
 def test_get_staged_diff_git_error(mocker):
     """Test get_staged_diff when git command fails."""
-    mock_repo = mocker.Mock()
-    mock_repo.git.diff.side_effect = GitCommandError("git", 1, "error")
-    mocker.patch("ai_toolkit.commands.commit.Repo", return_value=mock_repo)
+    mocker.patch("ai_toolkit.git_utils.GitHelper.staged_diff", side_effect=GitCommandError("git", 1, "error"))
 
     diff = get_staged_diff()
     assert diff is None
@@ -44,7 +38,7 @@ def test_get_staged_diff_git_error(mocker):
 
 def test_get_staged_diff_git_not_found(mocker):
     """Test get_staged_diff when git is not installed."""
-    mocker.patch("ai_toolkit.commands.commit.Repo", side_effect=FileNotFoundError())
+    mocker.patch("ai_toolkit.git_utils.GitHelper.staged_diff", side_effect=FileNotFoundError())
 
     diff = get_staged_diff()
     assert diff is None
@@ -52,9 +46,7 @@ def test_get_staged_diff_git_not_found(mocker):
 
 def test_get_staged_diff_unicode_error(mocker):
     """Test get_staged_diff when there are encoding issues."""
-    mock_repo = mocker.Mock()
-    mock_repo.git.diff.side_effect = UnicodeDecodeError("utf-8", b"", 0, 1, "invalid byte")
-    mocker.patch("ai_toolkit.commands.commit.Repo", return_value=mock_repo)
+    mocker.patch("ai_toolkit.git_utils.GitHelper.staged_diff", side_effect=UnicodeDecodeError("utf-8", b"", 0, 1, "invalid byte"))
 
     diff = get_staged_diff()
     assert diff is None
@@ -119,9 +111,7 @@ def test_generate_commit_message_error(mocker):
 
 def test_perform_git_commit_success(mocker):
     """Test perform_git_commit when commit succeeds."""
-    mock_repo = mocker.Mock()
-    mock_repo.index.commit.return_value = mocker.Mock()
-    mocker.patch("ai_toolkit.commands.commit.Repo", return_value=mock_repo)
+    mocker.patch("ai_toolkit.git_utils.GitHelper.commit", return_value=None)
 
     result = perform_git_commit("feat: test commit")
     assert result is True
@@ -129,9 +119,7 @@ def test_perform_git_commit_success(mocker):
 
 def test_perform_git_commit_failure(mocker):
     """Test perform_git_commit when commit fails."""
-    mock_repo = mocker.Mock()
-    mock_repo.index.commit.side_effect = GitCommandError("git", 1, "error")
-    mocker.patch("ai_toolkit.commands.commit.Repo", return_value=mock_repo)
+    mocker.patch("ai_toolkit.git_utils.GitHelper.commit", side_effect=GitCommandError("git", 1, "error"))
 
     result = perform_git_commit("feat: test commit")
     assert result is False
@@ -139,7 +127,7 @@ def test_perform_git_commit_failure(mocker):
 
 def test_perform_git_commit_git_not_found(mocker):
     """Test perform_git_commit when git is not installed."""
-    mocker.patch("ai_toolkit.commands.commit.Repo", side_effect=FileNotFoundError())
+    mocker.patch("ai_toolkit.git_utils.GitHelper.commit", side_effect=FileNotFoundError())
 
     result = perform_git_commit("feat: test commit")
     assert result is False
