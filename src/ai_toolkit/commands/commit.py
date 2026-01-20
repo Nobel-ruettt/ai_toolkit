@@ -60,7 +60,7 @@ def get_staged_diff() -> Optional[str]:
         The diff output as a string, or None if there's an error or no staged changes.
     """
     try:
-        diff_output = GitHelper.staged_diff()
+        diff_output = GitHelper.get_diff("staged")
         return diff_output
     except FileNotFoundError:
         click.echo("❌ Looks like Git isn't installed. Please install it first!", err=True)

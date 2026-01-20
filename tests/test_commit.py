@@ -14,7 +14,7 @@ from ai_toolkit import main  # Import main CLI to invoke commit through it
 
 def test_get_staged_diff_with_changes(mocker):
     """Test get_staged_diff when there are staged changes."""
-    mocker.patch("ai_toolkit.git_utils.GitHelper.staged_diff", return_value="diff --git a/file.py b/file.py\n+new line")
+    mocker.patch("ai_toolkit.git_utils.GitHelper.get_diff", return_value="diff --git a/file.py b/file.py\n+new line")
 
     diff = get_staged_diff()
     assert diff == "diff --git a/file.py b/file.py\n+new line"
@@ -22,7 +22,7 @@ def test_get_staged_diff_with_changes(mocker):
 
 def test_get_staged_diff_no_changes(mocker):
     """Test get_staged_diff when there are no staged changes."""
-    mocker.patch("ai_toolkit.git_utils.GitHelper.staged_diff", return_value=None)
+    mocker.patch("ai_toolkit.git_utils.GitHelper.get_diff", return_value=None)
 
     diff = get_staged_diff()
     assert diff is None
@@ -30,7 +30,7 @@ def test_get_staged_diff_no_changes(mocker):
 
 def test_get_staged_diff_git_error(mocker):
     """Test get_staged_diff when git command fails."""
-    mocker.patch("ai_toolkit.git_utils.GitHelper.staged_diff", side_effect=GitCommandError("git", 1, "error"))
+    mocker.patch("ai_toolkit.git_utils.GitHelper.get_diff", side_effect=GitCommandError("git", 1, "error"))
 
     diff = get_staged_diff()
     assert diff is None
@@ -38,7 +38,7 @@ def test_get_staged_diff_git_error(mocker):
 
 def test_get_staged_diff_git_not_found(mocker):
     """Test get_staged_diff when git is not installed."""
-    mocker.patch("ai_toolkit.git_utils.GitHelper.staged_diff", side_effect=FileNotFoundError())
+    mocker.patch("ai_toolkit.git_utils.GitHelper.get_diff", side_effect=FileNotFoundError())
 
     diff = get_staged_diff()
     assert diff is None
@@ -46,7 +46,7 @@ def test_get_staged_diff_git_not_found(mocker):
 
 def test_get_staged_diff_unicode_error(mocker):
     """Test get_staged_diff when there are encoding issues."""
-    mocker.patch("ai_toolkit.git_utils.GitHelper.staged_diff", side_effect=UnicodeDecodeError("utf-8", b"", 0, 1, "invalid byte"))
+    mocker.patch("ai_toolkit.git_utils.GitHelper.get_diff", side_effect=UnicodeDecodeError("utf-8", b"", 0, 1, "invalid byte"))
 
     diff = get_staged_diff()
     assert diff is None
