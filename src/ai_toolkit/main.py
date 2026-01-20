@@ -3,7 +3,7 @@ import os
 from typing import Any
 from dotenv import load_dotenv
 from litellm import completion
-from .commands import commit
+from .commands import commit, review
 
 
 @click.group()
@@ -43,6 +43,7 @@ def hello(ctx):
 
 # Register the commit command
 cli.add_command(commit)
+cli.add_command(review)
 
 cli.add_command(hello)
 
